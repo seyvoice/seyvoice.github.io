@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; frame-src blob:; img-src data: blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Band Over Death · 레퍼런스 보드</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f2ede1;background:#171a1b;font:16px/1.55 system-ui,sans-serif;word-break:keep-all}
+main{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:22px}
+form{width:min(100%,400px);padding:30px 24px;background:#242829;border:1px solid #414544;border-radius:12px}
+b{font-size:12px;letter-spacing:2px;color:#edba82}h1{font-size:26px;margin:6px 0 25px}
+label,p{color:#bdc4c2;font-size:14px}input,button{display:block;width:100%;padding:14px;border-radius:6px;font:inherit;border:1px solid #515958}
+input{margin:6px 0 12px;color:white;background:#161919}button{background:#9ddbc5;color:#14211e;font-weight:bold;cursor:pointer}
+p{margin:14px 0 0;min-height:44px}iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
+</style>
+</head>
+<body>
+<main><form>
+<b>BAND OVER DEATH</b>
+<h1>레퍼런스 보드</h1>
+<label>보드 전용 비밀번호<input type="password" required autocomplete="current-password" autocapitalize="none" spellcheck="false"></label>
+<button>보드 열기</button>
+<p role="status">암호화된 자료 약 44MB를 내려받아 이 기기에서 열어요.</p>
+</form></main>
+<script>
+const form=document.querySelector('form')
+const field=form.querySelector('input')
+const button=form.querySelector('button')
+const statusText=form.querySelector('p')
+let packed
+form.onsubmit=async event=>{
+ event.preventDefault()
+ if(button.disabled)return
+ button.disabled=true
+ try{
+  if(!window.DecompressionStream||!crypto.subtle)throw Error('최신 Chrome이나 Safari에서 HTTPS 주소로 열어 주세요.')
+  if(!packed){
+   statusText.textContent='암호화된 보드를 내려받고 있어요…'
+   const r=await fetch('./board.bin',{credentials:'omit'})
+   if(!r.ok)throw Error('자료를 받을 수 없어요. 잠시 후 다시 시도해 주세요.')
+   const file=await r.arrayBuffer()
+   if(file.byteLength!==43599092)throw Error('파일 크기가 달라요. 새로고침해 주세요.')
+   packed=file
+  }
+  statusText.textContent='비밀번호를 확인하고 있어요…'
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(field.value.trim()),'PBKDF2',false,['deriveKey'])
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',iterations:600000,salt:packed.slice(0,16)},base,{name:'AES-GCM',length:256},false,['decrypt'])
+  const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:packed.slice(16,28)},key,new Uint8Array(packed,28))
+  field.value=''
+  packed=null
+  statusText.textContent='보드를 펼치고 있어요…'
+  const stream=new Blob([clear]).stream().pipeThrough(new DecompressionStream('gzip'))
+  const blob=await new Response(stream,{headers:{'Content-Type':'text/html;charset=utf-8'}}).blob()
+  const frame=document.createElement('iframe')
+  frame.title='레퍼런스 보드'
+  frame.sandbox='allow-scripts allow-downloads allow-modals'
+  frame.src=URL.createObjectURL(blob)
+  frame.onload=()=>URL.revokeObjectURL(frame.src)
+  document.body.replaceChildren(frame)
+ }catch(e){
+  statusText.textContent=e.name==='OperationError'?'비밀번호가 다르거나 자료가 손상됐어요. 다시 확인해 주세요.':e.message
+  field.select()
+ }finally{button.disabled=false}
+}
+</script>
+</body>
+</html>
