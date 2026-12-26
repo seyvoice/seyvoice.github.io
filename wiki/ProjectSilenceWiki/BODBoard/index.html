@@ -38,10 +38,10 @@ form.onsubmit=async event=>{
   if(!window.DecompressionStream||!crypto.subtle)throw Error('최신 Chrome이나 Safari에서 HTTPS 주소로 열어 주세요.')
   if(!packed){
    statusText.textContent='암호화된 보드를 내려받고 있어요…'
-   const r=await fetch('./board.bin',{credentials:'omit'})
+   const r=await fetch('./board.bin?v=nav1',{credentials:'omit'})
    if(!r.ok)throw Error('자료를 받을 수 없어요. 잠시 후 다시 시도해 주세요.')
    const file=await r.arrayBuffer()
-   if(file.byteLength!==43599092)throw Error('파일 크기가 달라요. 새로고침해 주세요.')
+   if(file.byteLength!==43599895)throw Error('파일 크기가 달라요. 새로고침해 주세요.')
    packed=file
   }
   statusText.textContent='비밀번호를 확인하고 있어요…'
